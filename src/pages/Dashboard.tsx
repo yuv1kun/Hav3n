@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import StatCard from '../components/StatCard';
 import MapView from '../components/MapView';
 import { useStats } from '../hooks/useStats';
-import { useAlerts } from '../hooks/useAlerts';
+import { useAlerts as useExistingAlerts } from '../hooks/useAlerts';
+import { useAlerts } from '../contexts/AlertContext';
+import AlertLog from '../components/AlertLog';
 import { useDisasters } from '../hooks/useDisasters';
 import { 
   BarChart3, 
@@ -30,8 +32,11 @@ import toast from 'react-hot-toast';
 
 const Dashboard: React.FC = () => {
   const { stats, loading: statsLoading } = useStats();
-  const { alerts, loading: alertsLoading } = useAlerts();
+  const { alerts: existingAlerts, loading: alertsLoading } = useExistingAlerts();
   const { disasters, loading: disastersLoading } = useDisasters();
+  
+  // Get alert history from our new real-time AlertContext
+  const { alertHistory } = useAlerts();
   const [generatingReport, setGeneratingReport] = useState(false);
 
   const handleGenerateReport = async () => {
@@ -91,7 +96,7 @@ const Dashboard: React.FC = () => {
     content += 'RECENT ALERTS\n';
     content += '============\n';
     content += 'Type,Severity,Description,Location,Created At,Status\n';
-    alerts.slice(0, 10).forEach(alert => {
+    existingAlerts.slice(0, 10).forEach(alert => {
       content += `${alert.type},${alert.severity},"${alert.description}","${alert.location}",${format(new Date(alert.created_at), 'yyyy-MM-dd HH:mm:ss')},${alert.status}\n`;
     });
 
@@ -145,6 +150,22 @@ const Dashboard: React.FC = () => {
         />
       </div>
 
+      {/* Real-time Sensor Alert Log */}
+      <div className="mb-6">
+        <div className="bg-white rounded-lg shadow-md overflow-hidden">
+          <div className="bg-primary-600 text-white px-6 py-4">
+            <h2 className="text-xl font-bold flex items-center">
+              <Bell className="mr-2 h-5 w-5" />
+              Real-time Sensor Alert Log
+            </h2>
+            <p className="text-sm text-primary-100">History of all alerts detected from ESP32 sensors</p>
+          </div>
+          <div className="p-6">
+            <AlertLog alerts={alertHistory} title="" />
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <div className="card">
@@ -168,19 +189,19 @@ const Dashboard: React.FC = () => {
             <div className="divide-y divide-gray-200">
               {alertsLoading ? (
                 <div className="p-4 text-center text-gray-500">Loading alerts...</div>
-              ) : alerts.length === 0 ? (
+              ) : existingAlerts.length === 0 ? (
                 <div className="p-4 text-center text-gray-500">No recent alerts</div>
               ) : (
-                alerts.map(alert => (
+                existingAlerts.slice(0, 3).map(alert => (
                   <div key={alert.id} className="p-4 flex items-start">
                     <div className="flex-shrink-0 mr-3">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center
-                        ${alert.type === 'earthquake' ? 'bg-red-100' : 
-                          alert.type === 'flood' ? 'bg-blue-100' : 'bg-orange-100'}
+                        ${alert.type === 'environmental' ? 'bg-green-100' : 
+                          alert.type === 'security' ? 'bg-blue-100' : 'bg-orange-100'}
                       `}>
-                        {alert.type === 'earthquake' ? (
-                          <AlertTriangle className="h-5 w-5 text-red-600" />
-                        ) : alert.type === 'flood' ? (
+                        {alert.type === 'environmental' ? (
+                          <AlertTriangle className="h-5 w-5 text-green-600" />
+                        ) : alert.type === 'security' ? (
                           <Droplets className="h-5 w-5 text-blue-600" />
                         ) : (
                           <Flame className="h-5 w-5 text-orange-600" />

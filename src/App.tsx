@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
 // Pages
@@ -17,32 +17,41 @@ import NotFound from './pages/NotFound';
 // Components
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import ConditionalAlertPanel from './components/ConditionalAlertPanel';
+
+// Contexts
 import { AuthProvider } from './contexts/AuthContext';
+import { AlertProvider } from './contexts/AlertContext';
 
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <Toaster position="top-right" />
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          <Route element={<ProtectedRoute />}>
-            <Route element={<Layout />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/monitoring" element={<Monitoring />} />
-              <Route path="/analytics" element={<Analytics />} />
-              <Route path="/resources" element={<Resources />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="/settings" element={<Settings />} />
+      <AlertProvider>
+        <Router>
+          <Toaster position="top-right" />
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            
+            <Route element={<ProtectedRoute />}>
+              <Route element={<Layout />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/monitoring" element={<Monitoring />} />
+                <Route path="/analytics" element={<Analytics />} />
+                <Route path="/resources" element={<Resources />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
             </Route>
-          </Route>
+            
+            <Route path="*" element={<NotFound />} />
+          </Routes>
           
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Router>
+          {/* Use our conditional alert panel that handles showing alerts differently based on route */}
+          <ConditionalAlertPanel />
+        </Router>
+      </AlertProvider>
     </AuthProvider>
   );
 }

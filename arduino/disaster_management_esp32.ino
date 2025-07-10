@@ -9,8 +9,8 @@
 #include <ThingSpeak.h>
 
 // --- WiFi Credentials ---
-const char* ssid = "Airtel_BDA-1403";
-const char* password = "@bdaflat1403@";
+const char* ssid = "1234";
+const char* password = "Panasonic";
 
 // --- Supabase Edge Function URL ---
 const char* serverURL = "https://diijifrdwpqgxeeaubnz.supabase.co/functions/v1/sensor-data";

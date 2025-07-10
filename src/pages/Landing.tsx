@@ -21,9 +21,12 @@ import {
   Brain,
   Zap,
   MessageSquare,
-  ArrowRight
+  ArrowRight,
+  Bell
 } from 'lucide-react';
 import HavenLogo from '../components/HavenLogo.tsx';
+import { useAlerts } from '../contexts/AlertContext';
+import AlertNotification from '../components/AlertNotification';
 
 interface FAQItem {
   question: string;
@@ -39,6 +42,9 @@ const Landing: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [showVideoControls, setShowVideoControls] = useState(false);
+  
+  // Get active alerts only for Landing page
+  const { activeAlerts, clearAlert } = useAlerts();
 
   const navRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -350,8 +356,40 @@ const Landing: React.FC = () => {
         </div>
       </div>
 
+      {/* Real-time Alerts Section - Display if there are active alerts */}
+      {activeAlerts.length > 0 && (
+        <section className="py-8 bg-red-50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-6">
+              <h2 className="text-3xl font-extrabold text-red-600 sm:text-4xl">
+                <AlertTriangle className="inline-block mr-2 h-10 w-10" />
+                Active Alerts
+              </h2>
+              <p className="mt-4 text-lg text-red-700">
+                The following alerts have been detected by our sensor network. Please take appropriate action.
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 gap-4 max-w-3xl mx-auto">
+              {activeAlerts.map(alert => (
+                <AlertNotification key={alert.id} alert={alert} onClose={clearAlert} />
+              ))}
+            </div>
+            
+            <div className="mt-6 text-center">
+              <Link to="/dashboard" 
+                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
+              >
+                View Alert History
+                <Bell className="ml-2 -mr-0.5 h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+      
       {/* Features Section */}
-      <section id="features" className="relative bg-white py-20">
+      <section id="features" className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <h2 className="text-3xl font-inter font-bold text-gray-900">Why Choose Haven?</h2>
