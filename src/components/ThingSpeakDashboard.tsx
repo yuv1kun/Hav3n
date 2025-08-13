@@ -32,14 +32,14 @@ const mockGetLatestReading = async () => {
   };
 };
 
-// ThingSpeak configuration
-const CHANNEL_ID = '3003569'; // Your ThingSpeak channel ID
-const READ_API_KEY = 'AQQNZP675DRJNMEX'; // Your ThingSpeak Read API Key
+// ThingSpeak configuration from environment variables
+const CHANNEL_ID = import.meta.env.VITE_THINGSPEAK_CHANNEL_ID || '3003569'; // Fallback for development
+const READ_API_KEY = import.meta.env.VITE_THINGSPEAK_READ_API_KEY || ''; // No fallback for security reasons
 
-// Thresholds for alerts
-const TEMPERATURE_THRESHOLD = 50;
-const GAS_THRESHOLD = 500;
-const WATER_THRESHOLD = 1000;
+// Thresholds for alerts from environment variables
+const TEMPERATURE_THRESHOLD = Number(import.meta.env.VITE_TEMPERATURE_THRESHOLD || 50);
+const GAS_THRESHOLD = Number(import.meta.env.VITE_GAS_THRESHOLD || 500);
+const WATER_THRESHOLD = Number(import.meta.env.VITE_WATER_THRESHOLD || 1000);
 
 interface SensorData {
   temperature: number;

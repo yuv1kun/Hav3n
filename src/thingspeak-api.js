@@ -3,9 +3,9 @@
  * This file handles fetching and processing data from ThingSpeak for real-time sensor monitoring
  */
 
-// ThingSpeak API configuration - replace with your actual values
-const CHANNEL_ID = '3003569';  // Your ThingSpeak channel ID
-const READ_API_KEY = 'AQQNZP675DRJNMEX';  // Your ThingSpeak Read API Key
+// ThingSpeak API configuration from environment variables
+const CHANNEL_ID = import.meta.env.VITE_THINGSPEAK_CHANNEL_ID || '';  // ThingSpeak channel ID
+const READ_API_KEY = import.meta.env.VITE_THINGSPEAK_READ_API_KEY || '';  // ThingSpeak Read API Key
 const API_BASE_URL = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json`;
 
 /**
