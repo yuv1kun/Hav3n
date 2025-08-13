@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Package, Search, Filter, LifeBuoy, ShieldAlert, ChevronFirst as FirstAid, Truck, Users, PlusCircle, X, Edit, UserCheck, MapPin } from 'lucide-react';
+import { Package, Search, Filter, LifeBuoy, ShieldAlert, ChevronFirst as FirstAid, Truck, PlusCircle, X, MessagesSquare, Loader } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { getEmergencyGuidance } from '../services/aiAnalysisService';
 
 type ResourceType = 'all' | 'medical' | 'rescue' | 'food' | 'shelter' | 'transport';
 
@@ -23,6 +24,12 @@ const Resources: React.FC = () => {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
+  
+  // Emergency Response Guide states
+  const [query, setQuery] = useState('');
+  const [aiResponse, setAiResponse] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [pastQueries, setPastQueries] = useState<{question: string, answer: string}[]>([]);
   const [resources, setResources] = useState<Resource[]>([
     {
       id: 'MED-001',
@@ -252,270 +259,374 @@ const Resources: React.FC = () => {
     setShowAssignModal(true);
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Resource Management</h1>
-        <div className="mt-4 md:mt-0">
-          <button 
-            onClick={() => setShowAddModal(true)}
-            className="btn btn-primary flex items-center"
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add Resource
-          </button>
-        </div>
-      </div>
+  // Function to get emergency guidance from Llama 3
+  const getEmergencyResponse = async () => {
+    if (!query.trim()) {
+      toast.error("Please enter a valid question");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await getEmergencyGuidance(query);
       
-      <div className="card">
-        <div className="p-4 border-b border-gray-200 flex flex-wrap gap-2">
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'all' 
-                ? 'bg-primary-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('all')}
-          >
-            <Package className="w-4 h-4 mr-1" />
-            <span>All</span>
-          </button>
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'medical' 
-                ? 'bg-success-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('medical')}
-          >
-            <FirstAid className="w-4 h-4 mr-1" />
-            <span>Medical</span>
-          </button>
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'rescue' 
-                ? 'bg-alert-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('rescue')}
-          >
-            <LifeBuoy className="w-4 h-4 mr-1" />
-            <span>Rescue</span>
-          </button>
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'food' 
-                ? 'bg-warning-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('food')}
-          >
-            <Package className="w-4 h-4 mr-1" />
-            <span>Food & Water</span>
-          </button>
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'shelter' 
-                ? 'bg-secondary-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('shelter')}
-          >
-            <ShieldAlert className="w-4 h-4 mr-1" />
-            <span>Shelter</span>
-          </button>
-          <button 
-            className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
-              activeFilter === 'transport' 
-                ? 'bg-primary-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
-            }`}
-            onClick={() => setActiveFilter('transport')}
-          >
-            <Truck className="w-4 h-4 mr-1" />
-            <span>Transport</span>
-          </button>
+      // Update state with the response
+      // getEmergencyGuidance returns a string directly (not an object with guidance property)
+      setAiResponse(response);
+      
+      // Add to recent queries
+      setPastQueries(prev => [
+        {
+          question: query,
+          answer: response
+        },
+        ...prev.slice(0, 4) // Keep only the 5 most recent
+      ]);
+    } catch (error) {
+      console.error("Error getting emergency guidance:", error);
+      setAiResponse("Sorry, I could not process your request at this time.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-blue-900">Resources & Management</h1>
+        <p className="text-gray-600 mt-2">Manage and allocate disaster response resources efficiently</p>
+      </div>
+
+      {/* Emergency Response Assistant */}
+      <div className="mb-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <MessagesSquare className="h-6 w-6 text-blue-600" />
+          <h2 className="text-2xl font-semibold text-blue-900">Emergency Response Assistant</h2>
         </div>
+        <p className="text-gray-700 mb-4">
+          Get instant AI-powered guidance for emergency situations. Ask about evacuation procedures, first aid, resource allocation, or any other emergency response questions.
+        </p>
         
-        <div className="p-4 flex justify-between">
-          <div className="relative max-w-xs">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-gray-400" />
-            </div>
+        <div className="bg-white shadow-sm rounded-lg p-4">
+          <div className="flex gap-3">
             <input
               type="text"
-              className="input pl-10"
-              placeholder="Search resources..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              className="input flex-1"
+              placeholder="Ask for emergency guidance..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && getEmergencyResponse()}
             />
+            <button
+              onClick={getEmergencyResponse}
+              disabled={isLoading}
+              className="btn btn-primary flex items-center gap-2"
+            >
+              {isLoading ? <Loader className="h-4 w-4 animate-spin" /> : <LifeBuoy className="h-4 w-4" />}
+              {isLoading ? 'Processing...' : 'Get Guidance'}
+            </button>
           </div>
-          <button 
-            onClick={() => setShowFilterModal(true)}
-            className="p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-          >
-            <Filter className="h-5 w-5" />
-          </button>
+          
+          {aiResponse && (
+            <div className="mt-4">
+              <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
+                <h4 className="text-lg font-medium text-blue-900 mb-2">AI Response:</h4>
+                <div className="prose prose-sm max-w-none text-gray-700">
+                  {aiResponse.split('\n').map((paragraph, idx) => (
+                    <p key={idx} className="mb-2">{paragraph}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {pastQueries.length > 0 && (
+            <div className="mt-6">
+              <h4 className="text-md font-medium text-gray-700 mb-2">Recent Questions:</h4>
+              <div className="space-y-2">
+                {pastQueries.map((item, idx) => (
+                  <div 
+                    key={idx}
+                    className="cursor-pointer hover:bg-gray-50 p-2 rounded-md"
+                    onClick={() => {
+                      setQuery(item.question);
+                      setAiResponse(item.answer);
+                    }}
+                  >
+                    <p className="text-blue-600 font-medium">{item.question}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Resource Management */}
+      <div className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+          <h2 className="text-2xl font-semibold text-blue-900">Resource Management</h2>
+          <div className="mt-4 md:mt-0">
+            <button 
+              onClick={() => setShowAddModal(true)}
+              className="btn btn-primary flex items-center"
+            >
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add Resource
+            </button>
+          </div>
         </div>
         
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Name
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Type
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Location
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Quantity
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {paginatedResources.length === 0 ? (
+        <div className="card">
+          <div className="p-4 border-b border-gray-200 flex flex-wrap gap-2">
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'all' 
+                  ? 'bg-primary-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('all')}
+            >
+              <Package className="w-4 h-4 mr-1" />
+              <span>All</span>
+            </button>
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'medical' 
+                  ? 'bg-success-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('medical')}
+            >
+              <FirstAid className="w-4 h-4 mr-1" />
+              <span>Medical</span>
+            </button>
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'rescue' 
+                  ? 'bg-alert-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('rescue')}
+            >
+              <LifeBuoy className="w-4 h-4 mr-1" />
+              <span>Rescue</span>
+            </button>
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'food' 
+                  ? 'bg-warning-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('food')}
+            >
+              <Package className="w-4 h-4 mr-1" />
+              <span>Food & Water</span>
+            </button>
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'shelter' 
+                  ? 'bg-secondary-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('shelter')}
+            >
+              <ShieldAlert className="w-4 h-4 mr-1" />
+              <span>Shelter</span>
+            </button>
+            <button 
+              className={`px-3 py-1.5 text-sm font-medium rounded-md flex items-center ${
+                activeFilter === 'transport' 
+                  ? 'bg-primary-600 text-white' 
+                  : 'bg-white text-gray-700 border border-gray-300'
+              }`}
+              onClick={() => setActiveFilter('transport')}
+            >
+              <Truck className="w-4 h-4 mr-1" />
+              <span>Transport</span>
+            </button>
+          </div>
+          
+          <div className="p-4 flex justify-between">
+            <div className="relative max-w-xs">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="text"
+                className="input pl-10"
+                placeholder="Search resources..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <button 
+              onClick={() => setShowFilterModal(true)}
+              className="p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+            >
+              <Filter className="h-5 w-5" />
+            </button>
+          </div>
+          
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
-                    No resources found matching your criteria
-                  </td>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Name
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Type
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Quantity
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
-              ) : (
-                paginatedResources.map((resource) => (
-                  <tr key={resource.id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center">
-                          {getResourceIcon(resource.type)}
-                        </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                          <div className="text-sm text-gray-500">ID: {resource.id}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                        resource.type === 'medical' ? 'bg-green-100 text-green-800' :
-                        resource.type === 'rescue' ? 'bg-red-100 text-red-800' :
-                        resource.type === 'food' ? 'bg-orange-100 text-orange-800' :
-                        resource.type === 'shelter' ? 'bg-blue-100 text-blue-800' :
-                        'bg-indigo-100 text-indigo-800'
-                      }`}>
-                        {resource.type}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {resource.location}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {resource.quantity}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(resource.status)}`}>
-                        {resource.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button 
-                        onClick={() => openAssignModal(resource)}
-                        className="text-primary-600 hover:text-primary-900 mr-2"
-                      >
-                        Assign
-                      </button>
-                      <button 
-                        onClick={() => openEditModal(resource)}
-                        className="text-gray-600 hover:text-gray-900"
-                      >
-                        Edit
-                      </button>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {paginatedResources.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
+                      No resources found matching your criteria
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        
-        {/* Pagination */}
-        <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
-          <div className="flex-1 flex justify-between sm:hidden">
-            <button 
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1}
-              className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Previous
-            </button>
-            <button 
-              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-              disabled={currentPage === totalPages}
-              className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
+                ) : (
+                  paginatedResources.map((resource) => (
+                    <tr key={resource.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center">
+                            {getResourceIcon(resource.type)}
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">{resource.name}</div>
+                            <div className="text-sm text-gray-500">ID: {resource.id}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          resource.type === 'medical' ? 'bg-green-100 text-green-800' :
+                          resource.type === 'rescue' ? 'bg-red-100 text-red-800' :
+                          resource.type === 'food' ? 'bg-orange-100 text-orange-800' :
+                          resource.type === 'shelter' ? 'bg-blue-100 text-blue-800' :
+                          'bg-indigo-100 text-indigo-800'
+                        }`}>
+                          {resource.type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {resource.location}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {resource.quantity}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(resource.status)}`}>
+                          {resource.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button 
+                          onClick={() => openAssignModal(resource)}
+                          className="text-primary-600 hover:text-primary-900 mr-2"
+                        >
+                          Assign
+                        </button>
+                        <button 
+                          onClick={() => openEditModal(resource)}
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-          <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm text-gray-700">
-                Showing <span className="font-medium">{startIndex + 1}</span> to{' '}
-                <span className="font-medium">{Math.min(startIndex + itemsPerPage, filteredResources.length)}</span> of{' '}
-                <span className="font-medium">{filteredResources.length}</span> results
-              </p>
+          
+          {/* Pagination */}
+          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
+            <div className="flex-1 flex justify-between sm:hidden">
+              <button 
+                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                disabled={currentPage === 1}
+                className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <button 
+                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                disabled={currentPage === totalPages}
+                className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
             </div>
-            <div>
-              <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                <button
-                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage === 1}
-                  className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="sr-only">Previous</span>
-                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </button>
-                
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm text-gray-700">
+                  Showing <span className="font-medium">{startIndex + 1}</span> to{' '}
+                  <span className="font-medium">{Math.min(startIndex + itemsPerPage, filteredResources.length)}</span> of{' '}
+                  <span className="font-medium">{filteredResources.length}</span> results
+                </p>
+              </div>
+              <div>
+                <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
                   <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                      currentPage === page
-                        ? 'border-primary-300 bg-primary-50 text-primary-600'
-                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                    }`}
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                    disabled={currentPage === 1}
+                    className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {page}
+                    <span className="sr-only">Previous</span>
+                    <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                    </svg>
                   </button>
-                ))}
-                
-                <button
-                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                  disabled={currentPage === totalPages}
-                  className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="sr-only">Next</span>
-                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                  </svg>
-                </button>
-              </nav>
+                  
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                        currentPage === page
+                          ? 'border-primary-300 bg-primary-50 text-primary-600'
+                          : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  
+                  <button
+                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                    disabled={currentPage === totalPages}
+                    className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span className="sr-only">Next</span>
+                    <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </nav>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Add Resource Modal */}
+      {/* Add New Resource Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">

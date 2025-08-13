@@ -71,6 +71,7 @@ Haven is a comprehensive disaster response platform designed to save lives and p
 - **Database**: Supabase
 - **Authentication**: Supabase Auth
 - **Storage**: Supabase Storage
+- **IoT Integration**: ThingSpeak API
 
 ### Hardware
 - **Microcontroller**: ESP32
@@ -89,6 +90,7 @@ Haven employs a modern web architecture with real-time capabilities:
 3. **Application Layer**: React frontend displaying real-time insights and alerts
 4. **Storage Layer**: Supabase for data persistence and authentication
 5. **Communication Layer**: Real-time alerts via web sockets and notification system
+6. **IoT Data Layer**: ThingSpeak API integration for sensor data collection and monitoring
 
 ## Getting Started
 
@@ -102,7 +104,7 @@ Haven employs a modern web architecture with real-time capabilities:
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yuv1kun/Haven.git
+   git clone https://github.com/yuv1kun/Hav3n.git
    cd Haven
    ```
 
@@ -133,6 +135,9 @@ Haven employs a modern web architecture with real-time capabilities:
    yarn serial-server
    ```
 
+6. **Configure ThingSpeak integration**
+   Update the ThingSpeak API configuration in `/src/thingspeak-api.js` with your channel ID and API keys.
+
 ## Hardware Integration
 
 The Haven platform integrates with ESP32 microcontrollers for real-time disaster monitoring:
@@ -155,6 +160,36 @@ The ESP32 code includes support for:
 ## Contributing
 
 We welcome contributions to the Haven project! Please feel free to submit issues and pull requests.
+
+### Setting up your GitHub contributions
+
+1. **Fork the repository**
+   Fork the main repository at https://github.com/yuv1kun/Hav3n.git
+
+2. **Clone your fork**
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/Hav3n.git
+   ```
+
+3. **Add the upstream remote**
+   ```bash
+   git remote add upstream https://github.com/yuv1kun/Hav3n.git
+   ```
+
+4. **Create a branch for your feature**
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+5. **Commit and push your changes**
+   ```bash
+   git add .
+   git commit -m "Add feature description"
+   git push origin feature/your-feature-name
+   ```
+
+6. **Create a pull request**
+   Go to your fork on GitHub and click the "New pull request" button
 
 ## Authors
 

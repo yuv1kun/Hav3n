@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { getLatestReading } from '../thingspeak-api';
+import { classifyAlert } from '../services/aiAnalysisService';
+
+// Import Alert classification type
+import { AlertClassification } from '../services/aiAnalysisService';
 
 // Define the structure for an alert
 export interface Alert {
@@ -9,6 +13,7 @@ export interface Alert {
   timestamp: Date;
   severity: 'warning' | 'danger';
   isActive: boolean;
+  aiClassification?: AlertClassification;
 }
 
 interface AlertContextType {
@@ -137,8 +142,40 @@ export const AlertProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
         
         if (newAlerts.length > 0) {
-          // Add new alerts to the state
-          setAlerts(prev => [...newAlerts, ...prev]);
+          // Process alerts with AI classification before adding them
+          const processedAlerts = await Promise.all(
+            newAlerts.map(async (alert) => {
+              try {
+                // Create a data object with relevant sensor data to help the AI
+                const alertData = {
+                  ...alert,
+                  sensorData: {
+                    temperature: reading.temperature,
+                    humidity: reading.humidity,
+                    gasValue: reading.gasValue,
+                    flameStatus: reading.flameStatus,
+                    waterLevel: reading.waterLevel,
+                    vibrationStatus: reading.vibrationStatus
+                  }
+                };
+                
+                // Classify the alert with Llama 3
+                const enhancedAlert = await classifyAlert(alertData);
+                console.log('AI-enhanced alert:', enhancedAlert);
+                // Ensure the enhancedAlert conforms to Alert interface
+                return {
+                  ...alert,
+                  aiClassification: enhancedAlert.aiClassification
+                };
+              } catch (error) {
+                console.error('Error classifying alert:', error);
+                return alert; // Return original alert if classification fails
+              }
+            })
+          );
+          
+          // Add AI-enhanced alerts to the state
+          setAlerts(prev => [...processedAlerts, ...prev]);
           
           // Play alert sound when new alerts are detected
           playAlertSound();

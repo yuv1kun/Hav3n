@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Chart as ChartJS, 
   CategoryScale, 
@@ -14,9 +14,6 @@ import {
 import { Line, Bar } from 'react-chartjs-2';
 import { 
   Download, 
-  Clock, 
-  MapPin, 
-  AlertCircle, 
   Brain,
   Zap,
   Target,
@@ -25,10 +22,14 @@ import {
   Activity,
   AlertTriangle,
   Droplets,
-  Flame
+  Flame,
+  Lightbulb,
+  Loader,
+  RefreshCw
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import { getChartInsights, getPredictiveAnalytics } from '../services/aiAnalysisService';
 
 ChartJS.register(
   CategoryScale,
@@ -42,7 +43,30 @@ ChartJS.register(
   Filler
 );
 
+interface Prediction {
+  area: string;
+  risk_type: string;
+  probability: number;
+  risk_level: string;
+  lead_time: string;
+  confidence: string;
+}
+
+interface PredictiveData {
+  predictions: Prediction[];
+  summary: string;
+  key_factors: string[];
+}
+
 const Analytics: React.FC = () => {
+  // AI Insights State
+  const [insights, setInsights] = useState<string[]>([]);
+  const [currentChart, setCurrentChart] = useState<string>('earthquake');
+  const [isLoadingInsights, setIsLoadingInsights] = useState<boolean>(false);
+  
+  // Llama 3 Predictive Analytics State
+  const [predictiveData, setPredictiveData] = useState<PredictiveData | null>(null);
+  const [isLoadingPredictions, setIsLoadingPredictions] = useState<boolean>(false);
   // Realistic campus-specific predictive data for RV College of Engineering, Bengaluru in June
   const earthquakeData = {
     labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -132,6 +156,83 @@ const Analytics: React.FC = () => {
     ],
   };
 
+  // Function to fetch AI insights for charts
+  const fetchInsights = async (chartType: string) => {
+    setIsLoadingInsights(true);
+    setCurrentChart(chartType);
+    
+    let chartData;
+    switch(chartType) {
+      case 'earthquake':
+        chartData = earthquakeData;
+        break;
+      case 'flood':
+        chartData = floodData;
+        break;
+      case 'fire':
+        chartData = fireData;
+        break;
+      case 'distribution':
+        chartData = disasterTypeData;
+        break;
+      default:
+        chartData = earthquakeData;
+    }
+    
+    try {
+      const insightsResponse = await getChartInsights(chartData);
+      setInsights(insightsResponse);
+    } catch (error) {
+      console.error('Failed to get AI insights:', error);
+      setInsights(['Could not generate insights at this time.']);
+      toast.error('Failed to get AI insights');
+    } finally {
+      setIsLoadingInsights(false);
+    }
+  };
+  
+  // Function to fetch AI-powered predictive analytics with Llama 3
+  const fetchPredictions = async () => {
+    setIsLoadingPredictions(true);
+    try {
+      // Use Llama 3 model for predictions
+      const predictiveAnalytics = await getPredictiveAnalytics({
+        location: "RV College of Engineering Campus",
+        historyData: {
+          pastIncidents: [
+            { type: "flood", count: 25, highestSeverity: 8 },
+            { type: "fire", count: 8, highestSeverity: 7 },
+            { type: "earthquake", count: 2, highestSeverity: 3 }
+          ],
+          seasonalTrends: "July-September monsoon season with increased flooding"
+        },
+        currentConditions: {
+          season: "Monsoon",
+          temperature: 28,
+          humidity: 75,
+          rainfall: "Heavy",
+          waterLevels: "Rising",
+          seismicActivity: "Minimal"
+        }
+      });
+      
+      // Update state with Llama 3 predictions
+      setPredictiveData(predictiveAnalytics);
+      toast.success('Predictions updated with Llama 3');
+    } catch (error) {
+      console.error('Failed to get AI predictions:', error);
+      toast.error('Failed to update predictions');
+    } finally {
+      setIsLoadingPredictions(false);
+    }
+  };
+  
+  // Fetch initial insights and predictions
+  useEffect(() => {
+    fetchInsights('earthquake');
+    fetchPredictions(); // Fetch Llama 3 predictions on component mount
+  }, []);
+
   const chartOptions = {
     responsive: true,
     plugins: {
@@ -142,6 +243,26 @@ const Analytics: React.FC = () => {
         callbacks: {
           label: function(context: any) {
             return context.dataset.label + ': ' + (context.raw * 100).toFixed(1) + '% probability';
+          }
+        }
+      }
+    },
+    onClick: () => {
+      // No additional action needed here as we have separate buttons
+    },
+    
+  };
+  
+  const barChartOptions = {
+    responsive: true,
+    plugins: {
+      legend: {
+        position: 'top' as const,
+      },
+      tooltip: {
+        callbacks: {
+          label: function(context: any) {
+            return context.dataset.label + ': ' + context.raw + ' events';
           }
         }
       }
@@ -270,9 +391,22 @@ const Analytics: React.FC = () => {
               <h2 className="font-inter font-bold text-xl text-gray-900 flex items-center">
                 <Brain className="h-6 w-6 mr-2 text-primary-600" />
                 Advanced Predictive Analytics
+                <span className="ml-2 text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full">Llama 3 Powered</span>
               </h2>
               <p className="text-sm text-gray-600 mt-1">AI-powered disaster prediction for RV College of Engineering Campus - July 2025 (Monsoon Season)</p>
             </div>
+            <button 
+              onClick={fetchPredictions} 
+              disabled={isLoadingPredictions}
+              className="btn btn-sm btn-primary flex items-center"
+            >
+              {isLoadingPredictions ? (
+                <Loader className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
+              Update Predictions
+            </button>
           </div>
         </div>
         
@@ -459,35 +593,60 @@ const Analytics: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card">
-          <div className="p-4 border-b border-gray-200">
-            <h2 className="font-inter font-bold text-lg text-gray-900">Earthquake Risk Forecast</h2>
-            <p className="text-sm text-gray-500">Very low seismic activity (Zone II)</p>
+      {/* Campus Disaster Risk Analysis with AI Insights */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="card xl:col-span-2">
+          <div className="card-header">
+            <h3 className="card-title">Campus Earthquake Risk Analysis</h3>
+            <p className="card-subtitle">Predicted vs actual seismic activity probability</p>
+            <div className="flex mt-2 gap-2">
+              <button 
+                className={`text-xs px-2 py-1 rounded ${currentChart === 'earthquake' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}
+                onClick={() => fetchInsights('earthquake')}
+              >
+                Get Insights
+              </button>
+            </div>
           </div>
-          <div className="p-4">
+          <div className="card-body">
             <Line data={earthquakeData} options={chartOptions} />
           </div>
         </div>
 
-        <div className="card">
-          <div className="p-4 border-b border-gray-200">
-            <h2 className="font-inter font-bold text-lg text-gray-900">Flood Risk Forecast</h2>
-            <p className="text-sm text-gray-500">Monsoon season analysis (June-September peak)</p>
+        <div className="card xl:col-span-2">
+          <div className="card-header">
+            <h3 className="card-title">Campus Flood Risk Analysis</h3>
+            <p className="card-subtitle">Predicted vs actual flood probability</p>
+            <div className="flex mt-2 gap-2">
+              <button 
+                className={`text-xs px-2 py-1 rounded ${currentChart === 'flood' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}`}
+                onClick={() => fetchInsights('flood')}
+              >
+                Get Insights
+              </button>
+            </div>
           </div>
-          <div className="p-4">
+          <div className="card-body">
             <Line data={floodData} options={chartOptions} />
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card">
-          <div className="p-4 border-b border-gray-200">
-            <h2 className="font-inter font-bold text-lg text-gray-900">Fire Risk Forecast</h2>
-            <p className="text-sm text-gray-500">Monsoon humidity reduces fire risk significantly</p>
+        <div className="card xl:col-span-2">
+          <div className="card-header">
+            <h3 className="card-title">Campus Fire Risk Analysis</h3>
+            <p className="card-subtitle">Predicted vs actual fire probability</p>
+            <div className="flex mt-2 gap-2">
+              <button 
+                className={`text-xs px-2 py-1 rounded ${currentChart === 'fire' ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-800'}`}
+                onClick={() => fetchInsights('fire')}
+              >
+                Get Insights
+              </button>
+            </div>
           </div>
-          <div className="p-4">
+          <div className="card-body">
             <Line data={fireData} options={chartOptions} />
           </div>
         </div>
@@ -530,8 +689,17 @@ const Analytics: React.FC = () => {
 
       <div className="card">
         <div className="p-4 border-b border-gray-200">
-          <h2 className="font-inter font-bold text-lg text-gray-900">Enhanced LSTM Model Predictions</h2>
-          <p className="text-sm text-gray-500">Campus-specific risk assessment for RV College of Engineering (June 2024 - Monsoon Season)</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-inter font-bold text-lg text-gray-900">Llama 3-Powered Risk Predictions</h2>
+              <p className="text-sm text-gray-500">Campus-specific risk assessment for RV College of Engineering (July 2025 - Monsoon Season)</p>
+            </div>
+            {predictiveData && (
+              <div className="text-sm text-gray-600 max-w-md">
+                <p className="font-medium">Summary: {predictiveData.summary}</p>
+              </div>
+            )}
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -558,157 +726,153 @@ const Analytics: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Chemical Lab Area
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    Flood
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  68%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  6 hours
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  High
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                    High
-                  </span>
-                </td>
-              </tr>
-              
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Main Building
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                    Earthquake
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  2%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  N/A
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  Very High
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    Very Low
-                  </span>
-                </td>
-              </tr>
-              
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Library Building
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                    Fire
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  28%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  12 hours
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  Medium
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    Low
-                  </span>
-                </td>
-              </tr>
-              
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Computer Center
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    Flood
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  45%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  8 hours
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  Medium
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                    Medium
-                  </span>
-                </td>
-              </tr>
-
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Campus Perimeter
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    Flood
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  55%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  10 hours
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  High
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                    Medium
-                  </span>
-                </td>
-              </tr>
-
-              <tr>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  Main Gate Area
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                    Earthquake
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  1%
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  N/A
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  Very High
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    Very Low
-                  </span>
-                </td>
-              </tr>
+              {isLoadingPredictions ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <div className="flex flex-col items-center justify-center">
+                      <Loader className="h-8 w-8 mb-4 text-primary-600 animate-spin" />
+                      <p className="text-gray-500">Loading Llama 3 predictions...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : predictiveData && predictiveData.predictions && predictiveData.predictions.length > 0 ? (
+                predictiveData.predictions.map((prediction, index) => {
+                  // Determine risk level badge color
+                  const riskLevelColor = prediction.risk_level.toLowerCase().includes('high') ? 'red' : 
+                                        prediction.risk_level.toLowerCase().includes('medium') ? 'yellow' : 'green';
+                  
+                  // Determine risk type badge color
+                  const riskTypeColor = prediction.risk_type.toLowerCase().includes('flood') ? 'blue' : 
+                                      prediction.risk_type.toLowerCase().includes('fire') ? 'orange' : 
+                                      prediction.risk_type.toLowerCase().includes('earthquake') ? 'red' : 'gray';
+                  
+                  return (
+                    <tr key={index}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {prediction.area}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-${riskTypeColor}-100 text-${riskTypeColor}-800`}>
+                          {prediction.risk_type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {typeof prediction.probability === 'number' ? 
+                          `${(prediction.probability * 100).toFixed(0)}%` : 
+                          prediction.probability}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {prediction.lead_time}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {prediction.confidence}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-${riskLevelColor}-100 text-${riskLevelColor}-800`}>
+                          {prediction.risk_level}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <div className="flex flex-col items-center justify-center">
+                      <AlertTriangle className="h-8 w-8 mb-4 text-yellow-500" />
+                      <p className="text-gray-500">No prediction data available</p>
+                      <button 
+                        onClick={fetchPredictions}
+                        className="mt-4 btn btn-sm btn-secondary"
+                      >
+                        Generate Predictions
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Key Factors Section - Llama 3 Analysis */}
+      {predictiveData && predictiveData.key_factors && predictiveData.key_factors.length > 0 && (
+        <div className="card mt-6">
+          <div className="p-6">
+            <div className="flex items-center mb-4">
+              <Lightbulb className="h-5 w-5 mr-2 text-yellow-500" />
+              <h2 className="font-inter font-bold text-lg text-gray-900">
+                Key Factors Influencing Predictions
+                <span className="ml-2 text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full">Llama 3 Analysis</span>
+              </h2>
+            </div>
+            <div className="bg-yellow-50 rounded-lg p-4 border border-yellow-100">
+              <ul className="list-disc pl-5 space-y-2">
+                {predictiveData.key_factors.map((factor, idx) => (
+                  <li key={idx} className="text-gray-700">{factor}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Disaster Type Distribution with AI Insights */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="card xl:col-span-2">
+          <div className="card-header">
+            <h3 className="card-title">Disaster Type Distribution</h3>
+            <p className="card-subtitle">Historical campus disaster events by type</p>
+            <div className="flex mt-2 gap-2">
+              <button 
+                className={`text-xs px-2 py-1 rounded ${currentChart === 'distribution' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'}`}
+                onClick={() => fetchInsights('distribution')}
+              >
+                Get Insights
+              </button>
+            </div>
+          </div>
+          <div className="card-body">
+            <Bar data={disasterTypeData} options={barChartOptions} height={300} />
+          </div>
+        </div>
+        
+        {/* AI Insights Panel */}
+        <div className="card xl:col-span-1">
+          <div className="card-header flex items-center gap-2">
+            <Lightbulb className="h-5 w-5 text-amber-500" />
+            <div>
+              <h3 className="card-title">AI-Powered Insights</h3>
+              <p className="card-subtitle">
+                {currentChart === 'earthquake' && 'Earthquake risk analysis'}
+                {currentChart === 'flood' && 'Flood risk analysis'}
+                {currentChart === 'fire' && 'Fire risk analysis'}
+                {currentChart === 'distribution' && 'Disaster distribution analysis'}
+              </p>
+            </div>
+          </div>
+          <div className="card-body bg-gradient-to-br from-blue-50 to-indigo-50">
+            {isLoadingInsights ? (
+              <div className="flex flex-col items-center justify-center h-64">
+                <Loader className="h-8 w-8 text-blue-600 animate-spin mb-2" />
+                <p className="text-blue-600">Generating AI insights...</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {insights.length > 0 ? insights.map((insight, index) => (
+                  <div key={index} className="flex gap-2 items-start">
+                    <div className="bg-blue-100 text-blue-800 p-1 rounded-full">
+                      <Brain className="h-4 w-4" />
+                    </div>
+                    <p className="text-sm">{insight}</p>
+                  </div>
+                )) : (
+                  <p className="text-sm text-gray-500">Select a chart to get AI-powered insights.</p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
